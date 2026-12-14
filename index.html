@@ -212,6 +212,31 @@
     color: #fff;
   }
   button.primary:hover { background: var(--primary-hover); }
+  button.primary:disabled {
+    background: #94a3b8;
+    border-color: #94a3b8;
+    cursor: not-allowed;
+    opacity: 0.75;
+  }
+  .confirm-check-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #bfdbfe;
+    font-weight: 600;
+    color: #0f172a;
+    cursor: pointer;
+  }
+  .confirm-check-label input[type="checkbox"] {
+    margin-top: 3px;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--primary);
+    flex-shrink: 0;
+  }
+
   button.sm {
     padding: 4px 9px;
     font-size: 0.78rem;
@@ -352,6 +377,17 @@
   }
   .hidden { display: none !important; }
   .muted { color: var(--muted); font-size: 0.84rem; }
+  .caveat-box {
+    margin-top: 14px;
+    padding: 11px 14px;
+    border-radius: 8px;
+    background: var(--primary-light);
+    border: 1px solid #bfdbfe;
+    font-size: 0.88rem;
+    color: #1e3a8a;
+  }
+  .caveat-box p { margin: 0; }
+  .caveat-box a { color: var(--primary); font-weight: 600; }
   .export-bar {
     display: flex;
     flex-wrap: wrap;
@@ -510,6 +546,13 @@
         <tbody id="previewBody"></tbody>
       </table>
     </div>
+    <div class="caveat-box">
+      <p><b>Recommend that you import these into a separate "Work Schedule" Calendar, not your main calendar.</b> Instructions: <a href="https://support.apple.com/guide/iphone/use-multiple-calendars-iph3d1110d4/ios" target="_blank" rel="noopener noreferrer">Apple</a>, <a href="https://support.google.com/calendar/answer/37095" target="_blank" rel="noopener noreferrer">Google</a>, <a href="https://support.microsoft.com/en-us/outlook/add-a-calendar-in-outlook-com-or-outlook-on-the-web" target="_blank" rel="noopener noreferrer">Outlook</a></p>
+      <label class="confirm-check-label">
+        <input type="checkbox" id="confirmSeparateCal" />
+        <span>I confirm I have set up (or will import into) a separate "Work Schedule" calendar so Busy shifts don't block meeting scheduling on my main calendar.</span>
+      </label>
+    </div>
     <div class="export-bar">
       <div>
         <label class="force-free-label">
@@ -518,7 +561,7 @@
         </label>
         <div id="exportNote" class="muted" style="margin-top:2px;">Exports each shift's <strong>Busy</strong> or <strong>Free</strong> status with <strong>zero reminders</strong>.</div>
       </div>
-      <button type="button" id="downloadIcsBtn" class="primary" style="font-size:0.96rem; padding:10px 18px;">Download .ics File</button>
+      <button type="button" id="downloadIcsBtn" class="primary" disabled style="font-size:0.96rem; padding:10px 18px;" title="Confirm separate calendar or check Force all events to Free to enable">Download .ics File</button>
     </div>
   </section>
 </div>
@@ -1146,10 +1189,25 @@ function updateExportNote() {
     note.innerHTML = 'Exports each shift\'s <strong>Busy</strong> or <strong>Free</strong> status with <strong>zero reminders</strong>.';
   }
 }
+const confirmSeparateCalCb = document.getElementById('confirmSeparateCal');
+const downloadIcsBtn = document.getElementById('downloadIcsBtn');
+
+function updateDownloadButtonState() {
+  const canDownload = confirmSeparateCalCb.checked || forceAllFreeCb.checked;
+  downloadIcsBtn.disabled = !canDownload;
+  downloadIcsBtn.title = canDownload
+    ? 'Download your Outlook .ics calendar file'
+    : 'Confirm separate calendar above (or check Force all events to Free) to enable';
+}
+
 updateExportNote();
+updateDownloadButtonState();
+
+confirmSeparateCalCb.addEventListener('change', updateDownloadButtonState);
 forceAllFreeCb.addEventListener('change', () => {
   try { localStorage.setItem(STORAGE_FORCE_FREE_KEY, String(forceAllFreeCb.checked)); } catch (e) {}
   updateExportNote();
+  updateDownloadButtonState();
   if (activeShifts.length) renderPreviewTable();
 });
 
