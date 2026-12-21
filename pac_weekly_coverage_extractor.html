@@ -1,0 +1,1623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAC Weekly Coverage Extractor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Mozilla PDF.js v3.11.174 classic UMD build -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .mono-block {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    /* Visually hidden file input (never display:none for reliable programmatic & label activation) */
+    .visually-hidden-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+      opacity: 0;
+    }
+    .dropzone-active {
+      border-color: #4f46e5 !important;
+      background-color: #eef2ff !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen antialiased">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">PAC Weekly Coverage Extractor</h1>
+          <p class="text-xs text-slate-500 truncate">Extract PREP &amp; PAC Peds weekly coverage blocks locally in your browser</p>
+        </div>
+      </div>
+      <a href="./index.html" class="text-xs sm:text-sm font-medium text-slate-500 hover:text-indigo-600 transition-colors whitespace-nowrap px-2.5 py-1.5 rounded-lg hover:bg-slate-100">
+        &larr; Schedule to ICS
+      </a>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Upload & Settings Panel -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-5 sm:p-6 space-y-4">
+
+        <!-- Full-Width PDF Dropzone -->
+        <div id="dropZone" role="button" tabindex="0" aria-label="Drop monthly schedule PDF here or browse" class="relative border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/80 hover:bg-indigo-50/40 rounded-xl p-6 sm:p-7 flex flex-col items-center justify-center text-center cursor-pointer transition-colors">
+          <input id="pdfFileInput" type="file" accept=".pdf,application/pdf" class="visually-hidden-input" />
+          <div class="w-11 h-11 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mb-3 pointer-events-none">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+          </div>
+          <p class="text-sm font-semibold text-slate-800 pointer-events-none">
+            Drop monthly schedule PDF here
+          </p>
+          <p class="text-xs text-slate-500 mt-1 mb-3.5 pointer-events-none">
+            By Shift layout &middot; Processed 100% locally in your browser
+          </p>
+          <label for="pdfFileInput" class="browse-btn inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm cursor-pointer transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span>Browse PDF</span>
+          </label>
+        </div>
+
+        <!-- Always-Visible Status Banner -->
+        <div id="statusBanner" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs sm:text-sm text-slate-600 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+            <p id="statusMessage" class="leading-snug truncate sm:whitespace-normal">Ready &mdash; drop a monthly schedule PDF above or click Browse PDF.</p>
+          </div>
+          <span id="detectedMetaPill" class="hidden text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full shrink-0"></span>
+        </div>
+
+        <!-- Compact Settings Grid -->
+        <div class="pt-4 border-t border-slate-100 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+
+            <!-- Schedule Year -->
+            <div>
+              <label for="scheduleYearInput" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Schedule Year</label>
+              <input id="scheduleYearInput" type="number" min="2020" max="2035" step="1" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none" />
+            </div>
+
+            <!-- Fallback Month -->
+            <div>
+              <label for="fallbackMonthSelect" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Fallback Month</label>
+              <select id="fallbackMonthSelect" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none">
+                <option value="auto">Auto</option>
+                <option value="1">January (1)</option>
+                <option value="2">February (2)</option>
+                <option value="3">March (3)</option>
+                <option value="4">April (4)</option>
+                <option value="5">May (5)</option>
+                <option value="6">June (6)</option>
+                <option value="7">July (7)</option>
+                <option value="8">August (8)</option>
+                <option value="9">September (9)</option>
+                <option value="10">October (10)</option>
+                <option value="11">November (11)</option>
+                <option value="12">December (12)</option>
+              </select>
+            </div>
+
+            <!-- Column Alignment -->
+            <div>
+              <label for="alignmentSelect" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Column Alignment</label>
+              <select id="alignmentSelect" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none">
+                <option value="auto">Auto (Recommended)</option>
+                <option value="left-to-left">Left-to-Left</option>
+                <option value="center-to-center">Center-to-Center</option>
+                <option value="header-on-right">Header-on-Right</option>
+              </select>
+            </div>
+
+            <!-- Column Offset -->
+            <div>
+              <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Column Offset</label>
+              <div class="grid grid-cols-3 rounded-lg bg-slate-100 p-1 gap-1">
+                <button type="button" data-offset="-1" class="offset-btn px-2 py-1.5 rounded-md text-xs font-semibold transition-all">-1</button>
+                <button type="button" data-offset="0" class="offset-btn px-2 py-1.5 rounded-md text-xs font-semibold transition-all">0</button>
+                <button type="button" data-offset="1" class="offset-btn px-2 py-1.5 rounded-md text-xs font-semibold transition-all">+1</button>
+              </div>
+            </div>
+
+            <!-- Left Label Cutoff -->
+            <div>
+              <label for="leftCutoffInput" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Left Label Cutoff (pt)</label>
+              <input id="leftCutoffInput" type="number" min="20" max="300" step="5" value="95" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none" />
+            </div>
+
+          </div>
+
+          <!-- Shift Matchers Row -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div>
+              <label for="adultsMatcher" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Adults (PREP) Matchers</label>
+              <input id="adultsMatcher" type="text" value="PREP" placeholder="e.g., PREP" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none" />
+            </div>
+            <div>
+              <label for="pedsMatcher" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Peds (PAC Peds) Matchers</label>
+              <input id="pedsMatcher" type="text" value="PAC Peds, PAC Ped" placeholder="e.g., PAC Peds, PAC Ped" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none" />
+            </div>
+          </div>
+
+          <!-- Auto-detect Gray Holidays Toggle -->
+          <div class="pt-1 flex flex-wrap items-center justify-between gap-3">
+            <label for="autoHolidayCheckbox" class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+              <input id="autoHolidayCheckbox" type="checkbox" checked class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
+              <span class="text-xs sm:text-sm font-medium text-slate-700">
+                Auto-detect Gray Holidays
+                <span class="text-xs font-normal text-slate-500 ml-1">(marks shaded gray weekday columns as Holiday)</span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Weekly Output Section -->
+    <section id="outputSection" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Extracted Weekly Coverage</h2>
+          <p id="weeksSummaryText" class="text-xs text-slate-500"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="resetEditsBtn" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs sm:text-sm font-semibold transition-colors">
+            <span>Reset Manual Edits</span>
+          </button>
+          <button id="copyAllBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span>Copy All Weeks</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Week Cards Container -->
+      <div id="weeksContainer" class="space-y-4"></div>
+    </section>
+
+    <!-- Collapsible Diagnostics Panel -->
+    <section id="diagnosticsSection" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <details id="diagnosticsDetails" class="group">
+        <summary class="px-5 py-3.5 flex items-center justify-between cursor-pointer select-none hover:bg-slate-50 transition-colors list-none">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-slate-400 group-open:rotate-90 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+            <span class="text-xs sm:text-sm font-semibold text-slate-700">Inspect Parsed Blocks &amp; Coordinates</span>
+          </div>
+          <span id="diagSummaryBadge" class="text-xs text-slate-500"></span>
+        </summary>
+        <div id="diagContent" class="px-5 pb-5 pt-2 border-t border-slate-100 space-y-4 text-xs"></div>
+      </details>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // Constants
+      // =========================================================================
+      const STORAGE_KEY = 'pac_weekly_coverage_extractor_v4';
+      const PDF_WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const DAY_KEYS = ['mon', 'tues', 'wed', 'thurs', 'fri'];
+      const DAY_LABELS = {
+        mon: 'Mon',
+        tues: 'Tues',
+        wed: 'Wed',
+        thurs: 'Thurs',
+        fri: 'Fri',
+      };
+      const SHORT_DOW_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const FULL_MONTH_NAMES = [
+        '', 'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December',
+      ];
+      const DOW_TOKEN_MAP = {
+        sun: 0, sunday: 0,
+        mon: 1, monday: 1,
+        tue: 2, tues: 2, tuesday: 2,
+        wed: 3, weds: 3, wednesday: 3,
+        thu: 4, thur: 4, thurs: 4, thursday: 4,
+        fri: 5, friday: 5,
+        sat: 6, saturday: 6,
+      };
+      const MONTH_NAME_MAP = {
+        jan: 1, january: 1,
+        feb: 2, february: 2,
+        mar: 3, march: 3,
+        apr: 4, april: 4,
+        may: 5,
+        jun: 6, june: 6,
+        jul: 7, july: 7,
+        aug: 8, august: 8,
+        sep: 9, sept: 9, september: 9,
+        oct: 10, october: 10,
+        nov: 11, november: 11,
+        dec: 12, december: 12,
+      };
+
+      // =========================================================================
+      // Application State
+      // =========================================================================
+      const state = {
+        scheduleYear: new Date().getFullYear(),
+        fallbackMonth: 'auto',
+        dominantMonth: null,
+        alignmentMode: 'auto',
+        colOffset: 0,
+        leftCutoff: 95,
+        adultsMatcher: 'PREP',
+        pedsMatcher: 'PAC Peds, PAC Ped',
+        autoDetectHolidays: true,
+        loadedFileName: '',
+        cachedPages: null,
+        weeks: [],
+        hasManualEdits: false,
+        diagnostics: [],
+      };
+
+      // Populated inside DOMContentLoaded
+      let els = {};
+
+      // =========================================================================
+      // Utility Helpers
+      // =========================================================================
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function escapeAttr(str) {
+        return escapeHtml(str);
+      }
+
+      function computeMedian(values) {
+        if (!values || !values.length) return 0;
+        const sorted = [...values].sort((a, b) => a - b);
+        const mid = Math.floor(sorted.length / 2);
+        return sorted.length % 2 !== 0
+          ? sorted[mid]
+          : (sorted[mid - 1] + sorted[mid]) / 2;
+      }
+
+      function parseMatchers(str) {
+        return String(str || '')
+          .split(',')
+          .map(s => s.trim().toLowerCase())
+          .filter(Boolean);
+      }
+
+      function matchesAny(label, matchers) {
+        const norm = String(label || '').toLowerCase();
+        return matchers.some(m => norm.includes(m));
+      }
+
+      function copyTextToClipboard(text) {
+        try {
+          const textarea = document.createElement('textarea');
+          textarea.value = text;
+          textarea.setAttribute('readonly', '');
+          textarea.style.position = 'fixed';
+          textarea.style.top = '-9999px';
+          textarea.style.left = '-9999px';
+          document.body.appendChild(textarea);
+          textarea.select();
+          textarea.setSelectionRange(0, textarea.value.length);
+          const ok = document.execCommand('copy');
+          document.body.removeChild(textarea);
+          return ok;
+        } catch (err) {
+          console.error('Copy failed:', err);
+          return false;
+        }
+      }
+
+      function setStatus(type, message) {
+        if (!els.statusBanner || !els.statusMessage || !els.statusDot) return;
+        const styles = {
+          idle: {
+            banner: 'rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs sm:text-sm text-slate-600 flex items-center justify-between gap-3',
+            dot: 'w-2 h-2 rounded-full bg-slate-400 shrink-0',
+          },
+          info: {
+            banner: 'rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs sm:text-sm text-indigo-800 flex items-center justify-between gap-3',
+            dot: 'w-2 h-2 rounded-full bg-indigo-500 animate-pulse shrink-0',
+          },
+          success: {
+            banner: 'rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs sm:text-sm text-emerald-800 flex items-center justify-between gap-3',
+            dot: 'w-2 h-2 rounded-full bg-emerald-500 shrink-0',
+          },
+          warning: {
+            banner: 'rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs sm:text-sm text-amber-800 flex items-center justify-between gap-3',
+            dot: 'w-2 h-2 rounded-full bg-amber-500 shrink-0',
+          },
+          error: {
+            banner: 'rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs sm:text-sm text-rose-800 flex items-center justify-between gap-3',
+            dot: 'w-2 h-2 rounded-full bg-rose-500 shrink-0',
+          },
+        };
+        const chosen = styles[type] || styles.idle;
+        els.statusBanner.className = chosen.banner;
+        els.statusDot.className = chosen.dot;
+        els.statusMessage.textContent = message;
+      }
+
+      // =========================================================================
+      // Settings Persistence (localStorage)
+      // =========================================================================
+      function loadSettings() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const saved = JSON.parse(raw);
+            if (['auto', 'center-to-center', 'left-to-left', 'header-on-right'].includes(saved.alignmentMode)) {
+              state.alignmentMode = saved.alignmentMode;
+            }
+            if ([-1, 0, 1].includes(saved.colOffset)) {
+              state.colOffset = saved.colOffset;
+            }
+            if (typeof saved.leftCutoff === 'number' && !isNaN(saved.leftCutoff) && saved.leftCutoff >= 20 && saved.leftCutoff <= 300) {
+              state.leftCutoff = saved.leftCutoff;
+            }
+            if (typeof saved.adultsMatcher === 'string' && saved.adultsMatcher.trim()) {
+              state.adultsMatcher = saved.adultsMatcher;
+            }
+            if (typeof saved.pedsMatcher === 'string' && saved.pedsMatcher.trim()) {
+              state.pedsMatcher = saved.pedsMatcher;
+            }
+            if (typeof saved.autoDetectHolidays === 'boolean') {
+              state.autoDetectHolidays = saved.autoDetectHolidays;
+            }
+          }
+        } catch (err) {
+          console.warn('Could not load saved settings:', err);
+        }
+
+        els.scheduleYearInput.value = state.scheduleYear;
+        els.fallbackMonthSelect.value = state.fallbackMonth;
+        els.alignmentSelect.value = state.alignmentMode;
+        els.leftCutoffInput.value = state.leftCutoff;
+        els.adultsMatcher.value = state.adultsMatcher;
+        els.pedsMatcher.value = state.pedsMatcher;
+        els.autoHolidayCheckbox.checked = state.autoDetectHolidays;
+        syncOffsetButtons();
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            alignmentMode: state.alignmentMode,
+            colOffset: state.colOffset,
+            leftCutoff: state.leftCutoff,
+            adultsMatcher: state.adultsMatcher,
+            pedsMatcher: state.pedsMatcher,
+            autoDetectHolidays: state.autoDetectHolidays,
+          }));
+        } catch (err) {
+          console.warn('Could not save settings:', err);
+        }
+      }
+
+      function syncOffsetButtons() {
+        els.offsetBtns.forEach(btn => {
+          const active = parseInt(btn.dataset.offset, 10) === state.colOffset;
+          btn.className = `offset-btn px-2 py-1.5 rounded-md text-xs font-semibold transition-all ${
+            active
+              ? 'bg-white text-indigo-700 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`;
+        });
+      }
+
+      // =========================================================================
+      // 1. PDF Loading, Tight Fragment Merging & Offscreen Canvas Rendering
+      // =========================================================================
+      function mergeAdjacentFragments(rawItems) {
+        if (!rawItems.length) return [];
+
+        // Sort top-to-bottom (descending pdfY), then left-to-right (ascending pdfX)
+        const sorted = [...rawItems].sort((a, b) => {
+          if (Math.abs(a.pdfY - b.pdfY) <= 2.5) return a.pdfX - b.pdfX;
+          return b.pdfY - a.pdfY;
+        });
+
+        const merged = [];
+        for (const item of sorted) {
+          const prev = merged[merged.length - 1];
+          if (prev && Math.abs(prev.pdfY - item.pdfY) <= 2.5) {
+            const gap = item.pdfX - prev.rightX;
+            if (gap >= -2 && gap <= 3.5) {
+              const needsSpace = gap > 1.2 && !prev.str.endsWith(' ') && !item.str.startsWith(' ');
+              prev.str = (prev.str + (needsSpace ? ' ' : '') + item.str).replace(/\s+/g, ' ').trim();
+              prev.rightX = Math.max(prev.rightX, item.rightX);
+              prev.width = prev.rightX - prev.pdfX;
+              prev.centerX = prev.pdfX + prev.width / 2;
+              prev.height = Math.max(prev.height, item.height);
+              continue;
+            }
+          }
+          merged.push({ ...item });
+        }
+        return merged;
+      }
+
+      async function loadPdfFile(arrayBuffer) {
+        // Lazy check & worker setup so top-level startup never throws
+        if (typeof window.pdfjsLib === 'undefined') {
+          throw new Error('PDF.js library failed to load from CDN. Check your internet connection and reload the page.');
+        }
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER_URL;
+
+        const loadingTask = window.pdfjsLib.getDocument({ data: arrayBuffer });
+        const pdfDoc = await loadingTask.promise;
+        const pages = [];
+
+        for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+          const page = await pdfDoc.getPage(pageNum);
+          const textContent = await page.getTextContent();
+
+          const rawItems = [];
+          for (const t of textContent.items) {
+            const str = (t.str || '').trim();
+            if (!str) continue;
+            const tx = t.transform || [1, 0, 0, 1, 0, 0];
+            const pdfX = tx[4];
+            const pdfY = tx[5];
+            const width = typeof t.width === 'number' && t.width > 0 ? t.width : str.length * 4.5;
+            const height = typeof t.height === 'number' && t.height > 0 ? t.height : Math.abs(tx[3]) || 8;
+            rawItems.push({
+              str,
+              pdfX,
+              pdfY,
+              width,
+              height,
+              rightX: pdfX + width,
+              centerX: pdfX + width / 2,
+              transform: tx,
+            });
+          }
+
+          const mergedItems = mergeAdjacentFragments(rawItems);
+
+          // Render page once to an offscreen canvas at scale 1.5 for gray-column holiday detection
+          const viewport = page.getViewport({ scale: 1.5 });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+          pages.push({
+            pageNum,
+            mergedItems,
+            viewport,
+            imageData,
+            canvasWidth: canvas.width,
+            canvasHeight: canvas.height,
+          });
+        }
+
+        return pages;
+      }
+
+      // =========================================================================
+      // 2. Year/Month Detection & Multi-Block Date Header Parsing
+      // =========================================================================
+      function parseDowToken(str) {
+        const cleaned = (str || '').replace(/[.,:]/g, '').trim().toLowerCase();
+        return Object.prototype.hasOwnProperty.call(DOW_TOKEN_MAP, cleaned)
+          ? DOW_TOKEN_MAP[cleaned]
+          : null;
+      }
+
+      function parseDateToken(str) {
+        const s = (str || '').trim();
+        // Match optional day-of-week + M/D or M-D (with optional /YY or /YYYY)
+        const m = s.match(/^(?:(Mon|Tue|Tues|Wed|Weds|Thu|Thur|Thurs|Fri|Sat|Sun)\.?\s+)?(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?$/i);
+        if (m) {
+          const month = parseInt(m[2], 10);
+          const day = parseInt(m[3], 10);
+          if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+          let explicitYear = null;
+          if (m[4]) {
+            explicitYear = parseInt(m[4], 10);
+            if (explicitYear < 100) explicitYear += 2000;
+          }
+          const printedDow = m[1] ? parseDowToken(m[1]) : null;
+          return { kind: 'md', month, day, explicitYear, printedDow };
+        }
+
+        // Match day-only numeric token (1..31), optionally with leading weekday ("Mon 21")
+        const dOnly = s.match(/^(?:(Mon|Tue|Tues|Wed|Weds|Thu|Thur|Thurs|Fri|Sat|Sun)\.?\s+)?(\d{1,2})$/i);
+        if (dOnly) {
+          const day = parseInt(dOnly[2], 10);
+          if (day >= 1 && day <= 31) {
+            const printedDow = dOnly[1] ? parseDowToken(dOnly[1]) : null;
+            return { kind: 'day-only', month: null, day, explicitYear: null, printedDow };
+          }
+        }
+        return null;
+      }
+
+      function findAdjacentDowToken(item, allItems) {
+        let best = null;
+        let bestDist = Infinity;
+        for (const other of allItems) {
+          if (other === item) continue;
+          const dow = parseDowToken(other.str);
+          if (dow === null) continue;
+          const dy = Math.abs(other.pdfY - item.pdfY);
+          const dx = Math.abs(other.centerX - item.centerX);
+          if (dy > 2 && dy <= 16 && dx <= 24) {
+            const dist = dy + dx * 0.5;
+            if (dist < bestDist) {
+              bestDist = dist;
+              best = { dow, item: other };
+            }
+          }
+        }
+        return best;
+      }
+
+      function resolveDateYear(month, baseYear, dominantMonth) {
+        if (!dominantMonth) return baseYear;
+        if (dominantMonth === 12 && month === 1) return baseYear + 1;
+        if (dominantMonth === 1 && month === 12) return baseYear - 1;
+        return baseYear;
+      }
+
+      function formatIsoDate(year, month, day) {
+        const mm = String(month).padStart(2, '0');
+        const dd = String(day).padStart(2, '0');
+        return `${year}-${mm}-${dd}`;
+      }
+
+      function detectYearAndMonthFromPages(pages) {
+        const currentYear = new Date().getFullYear();
+        let foundYear = null;
+        let foundMonthName = null;
+
+        for (const page of pages) {
+          const fullText = page.mergedItems.map(i => i.str).join(' ');
+          const monthYearMatch = fullText.match(
+            /\b(January|February|March|April|May|June|July|August|September|Sept|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\.?\s+(20[2-3]\d)\b/i
+          );
+          if (monthYearMatch) {
+            foundMonthName = MONTH_NAME_MAP[monthYearMatch[1].toLowerCase()] || null;
+            foundYear = parseInt(monthYearMatch[2], 10);
+            break;
+          }
+          if (!foundYear) {
+            const yearOnlyMatch = fullText.match(/\b(202\d|203[0-5])\b/);
+            if (yearOnlyMatch) foundYear = parseInt(yearOnlyMatch[1], 10);
+          }
+          if (!foundMonthName) {
+            const monthOnlyMatch = fullText.match(
+              /\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/i
+            );
+            if (monthOnlyMatch) {
+              foundMonthName = MONTH_NAME_MAP[monthOnlyMatch[1].toLowerCase()] || null;
+            }
+          }
+        }
+
+        const monthCounts = new Map();
+        const dowMdPairs = [];
+
+        for (const page of pages) {
+          for (const item of page.mergedItems) {
+            const parsed = parseDateToken(item.str);
+            if (!parsed || parsed.kind !== 'md') continue;
+            monthCounts.set(parsed.month, (monthCounts.get(parsed.month) || 0) + 1);
+
+            let dow = parsed.printedDow;
+            if (dow === null) {
+              const adj = findAdjacentDowToken(item, page.mergedItems);
+              if (adj) dow = adj.dow;
+            }
+            if (dow !== null) {
+              dowMdPairs.push({ month: parsed.month, day: parsed.day, dow });
+            }
+          }
+        }
+
+        let dominantMonth = foundMonthName;
+        let maxCount = 0;
+        for (const [m, count] of monthCounts.entries()) {
+          if (count > maxCount) {
+            maxCount = count;
+            dominantMonth = m;
+          }
+        }
+
+        if (!foundYear && dowMdPairs.length > 0) {
+          let bestYear = currentYear;
+          let bestMatches = -1;
+          for (let y = currentYear - 2; y <= currentYear + 2; y++) {
+            let matches = 0;
+            for (const p of dowMdPairs) {
+              const testYear = resolveDateYear(p.month, y, dominantMonth);
+              const d = new Date(testYear, p.month - 1, p.day);
+              if (d.getMonth() === p.month - 1 && d.getDate() === p.day && d.getDay() === p.dow) {
+                matches++;
+              }
+            }
+            if (matches > bestMatches) {
+              bestMatches = matches;
+              bestYear = y;
+            }
+          }
+          if (bestMatches > 0) foundYear = bestYear;
+        }
+
+        return {
+          year: foundYear || currentYear,
+          dominantMonth: dominantMonth || (new Date().getMonth() + 1),
+          detectedMonthName: foundMonthName,
+        };
+      }
+
+      function detectDateHeaderRows(items, leftCutoff, baseYear, dominantMonth, fallbackMonthNum) {
+        const dateTokens = [];
+        for (const item of items) {
+          if (item.pdfX < leftCutoff * 0.7) continue;
+          const parsed = parseDateToken(item.str);
+          if (!parsed) continue;
+
+          let adjDow = null;
+          if (parsed.printedDow === null) {
+            adjDow = findAdjacentDowToken(item, items);
+          }
+
+          if (parsed.kind === 'day-only') {
+            if (parsed.printedDow === null && !adjDow) continue;
+            const m = fallbackMonthNum || dominantMonth;
+            if (!m) continue;
+            const year = resolveDateYear(m, baseYear, dominantMonth);
+            const dateObj = new Date(year, m - 1, parsed.day);
+            dateTokens.push({
+              ...item,
+              rawToken: adjDow ? `${adjDow.item.str} ${item.str}` : item.str,
+              month: m,
+              day: parsed.day,
+              year,
+              dow: dateObj.getDay(),
+              isoDate: formatIsoDate(year, m, parsed.day),
+              headerMinY: adjDow ? Math.min(item.pdfY, adjDow.item.pdfY) : item.pdfY,
+            });
+          } else {
+            const year = parsed.explicitYear || resolveDateYear(parsed.month, baseYear, dominantMonth);
+            const dateObj = new Date(year, parsed.month - 1, parsed.day);
+            dateTokens.push({
+              ...item,
+              rawToken: adjDow ? `${adjDow.item.str} ${item.str}` : item.str,
+              month: parsed.month,
+              day: parsed.day,
+              year,
+              dow: dateObj.getDay(),
+              isoDate: formatIsoDate(year, parsed.month, parsed.day),
+              headerMinY: adjDow ? Math.min(item.pdfY, adjDow.item.pdfY) : item.pdfY,
+            });
+          }
+        }
+
+        const rows = [];
+        for (const tok of dateTokens) {
+          let matchedRow = null;
+          for (const row of rows) {
+            if (Math.abs(row.headerY - tok.pdfY) <= 6) {
+              matchedRow = row;
+              break;
+            }
+          }
+          if (matchedRow) {
+            matchedRow.columns.push(tok);
+            matchedRow.headerY = computeMedian(matchedRow.columns.map(c => c.pdfY));
+          } else {
+            rows.push({
+              headerY: tok.pdfY,
+              columns: [tok],
+            });
+          }
+        }
+
+        return rows
+          .filter(r => r.columns.length >= 3)
+          .map(r => {
+            r.columns.sort((a, b) => a.pdfX - b.pdfX);
+            r.headerBottomY = Math.min(...r.columns.map(c => c.headerMinY));
+            return r;
+          })
+          .sort((a, b) => b.headerY - a.headerY);
+      }
+
+      // =========================================================================
+      // 3. Column Pitch, Bounds & Alignment Engine
+      // =========================================================================
+      function computeColumnBounds(columns) {
+        const diffs = [];
+        for (let i = 1; i < columns.length; i++) {
+          const d = columns[i].centerX - columns[i - 1].centerX;
+          if (d > 5) diffs.push(d);
+        }
+        const pitch = diffs.length ? computeMedian(diffs) : 60;
+        const halfPitch = pitch / 2;
+
+        const bounds = columns.map((col, idx) => {
+          const prev = columns[idx - 1];
+          const next = columns[idx + 1];
+          const colLeftX = prev ? (prev.centerX + col.centerX) / 2 : col.centerX - halfPitch;
+          const colRightX = next ? (col.centerX + next.centerX) / 2 : col.centerX + halfPitch;
+          return {
+            ...col,
+            colIdx: idx,
+            colLeftX,
+            colRightX,
+            grayRatio: 0,
+            medianLum: 255,
+            isGrayHoliday: false,
+          };
+        });
+
+        return { pitch, bounds };
+      }
+
+      function getAlignmentAnchor(item, col, mode) {
+        if (mode === 'left-to-left') return item.pdfX - col.pdfX;
+        if (mode === 'header-on-right') return item.rightX - col.rightX;
+        return item.centerX - col.centerX;
+      }
+
+      function pickAutoAlignmentMode(gridItems, columns, pitch) {
+        const modes = ['center-to-center', 'left-to-left', 'header-on-right'];
+        let bestMode = 'center-to-center';
+        let bestScore = Infinity;
+
+        for (const mode of modes) {
+          const errors = [];
+          for (const item of gridItems) {
+            let minDist = Infinity;
+            for (const col of columns) {
+              const dist = Math.abs(getAlignmentAnchor(item, col, mode));
+              if (dist < minDist) minDist = dist;
+            }
+            if (minDist <= pitch * 0.65) {
+              errors.push(minDist);
+            }
+          }
+          const score = errors.length ? computeMedian(errors) : Infinity;
+          if (score < bestScore) {
+            bestScore = score;
+            bestMode = mode;
+          }
+        }
+        return bestMode;
+      }
+
+      function assignItemToColumn(item, colBounds, pitch, mode, colOffset) {
+        let bestIdx = -1;
+        let bestDist = Infinity;
+        const maxDist = pitch * 0.65;
+
+        for (let i = 0; i < colBounds.length; i++) {
+          const dist = Math.abs(getAlignmentAnchor(item, colBounds[i], mode));
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestIdx = i;
+          }
+        }
+
+        if (bestIdx === -1 || bestDist > maxDist) return null;
+        const shiftedIdx = bestIdx + colOffset;
+        if (shiftedIdx < 0 || shiftedIdx >= colBounds.length) return null;
+        return colBounds[shiftedIdx];
+      }
+
+      // =========================================================================
+      // 4. Offscreen Canvas Gray-Column Holiday Detection
+      // =========================================================================
+      function detectGrayHolidaysInBlock(page, colBounds, blockBottomY, blockTopY) {
+        const { viewport, imageData, canvasWidth, canvasHeight } = page;
+        if (!viewport || !imageData) return;
+
+        const data = imageData.data;
+
+        for (const col of colBounds) {
+          const [x1, y1] = viewport.convertToViewportPoint(col.colLeftX, blockTopY);
+          const [x2, y2] = viewport.convertToViewportPoint(col.colRightX, blockBottomY);
+
+          const rectLeft = Math.min(x1, x2);
+          const rectRight = Math.max(x1, x2);
+          const rectTop = Math.min(y1, y2);
+          const rectBottom = Math.max(y1, y2);
+
+          const rectW = rectRight - rectLeft;
+          const rectH = rectBottom - rectTop;
+          if (rectW < 6 || rectH < 6) continue;
+
+          const startX = Math.max(0, Math.floor(rectLeft + rectW * 0.18));
+          const endX = Math.min(canvasWidth - 1, Math.ceil(rectRight - rectW * 0.18));
+          const startY = Math.max(0, Math.floor(rectTop + rectH * 0.12));
+          const endY = Math.min(canvasHeight - 1, Math.ceil(rectBottom - rectH * 0.12));
+
+          const bgLums = [];
+          let grayPixels = 0;
+
+          for (let py = startY; py <= endY; py += 3) {
+            for (let px = startX; px <= endX; px += 3) {
+              const idx = (py * canvasWidth + px) * 4;
+              const r = data[idx];
+              const g = data[idx + 1];
+              const b = data[idx + 2];
+
+              const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+              const sat = Math.max(r, g, b) - Math.min(r, g, b);
+
+              if (lum < 90) continue;
+
+              bgLums.push(lum);
+              if (lum >= 130 && lum <= 238 && sat <= 16) {
+                grayPixels++;
+              }
+            }
+          }
+
+          if (bgLums.length > 0) {
+            col.grayRatio = grayPixels / bgLums.length;
+            col.medianLum = computeMedian(bgLums);
+          }
+        }
+
+        const shadedWeekendLums = colBounds
+          .filter(c => (c.dow === 0 || c.dow === 6) && c.grayRatio >= 0.35)
+          .map(c => c.medianLum);
+
+        const hasShadedWeekend = shadedWeekendLums.length > 0;
+        const weekendMedianLum = hasShadedWeekend ? computeMedian(shadedWeekendLums) : null;
+
+        for (const col of colBounds) {
+          if (col.dow >= 1 && col.dow <= 5) {
+            if (hasShadedWeekend) {
+              col.isGrayHoliday =
+                col.grayRatio >= 0.35 &&
+                (col.medianLum <= 232 || Math.abs(col.medianLum - weekendMedianLum) <= 20);
+            } else {
+              col.isGrayHoliday = col.grayRatio >= 0.35 && col.medianLum <= 232;
+            }
+          }
+        }
+      }
+
+      // =========================================================================
+      // 5. Row Label Reconstruction & Schedule Extraction
+      // =========================================================================
+      function reconstructLeftRows(leftItems) {
+        const rows = [];
+        const sorted = [...leftItems].sort((a, b) => {
+          if (Math.abs(a.pdfY - b.pdfY) <= 3.5) return a.pdfX - b.pdfX;
+          return b.pdfY - a.pdfY;
+        });
+
+        for (const item of sorted) {
+          let target = null;
+          for (const r of rows) {
+            if (Math.abs(r.y - item.pdfY) <= 3.5) {
+              target = r;
+              break;
+            }
+          }
+          if (target) {
+            target.items.push(item);
+            target.items.sort((a, b) => a.pdfX - b.pdfX);
+            target.label = target.items.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
+            target.y = computeMedian(target.items.map(i => i.pdfY));
+          } else {
+            rows.push({
+              y: item.pdfY,
+              items: [item],
+              label: item.str,
+            });
+          }
+        }
+
+        rows.sort((a, b) => b.y - a.y);
+
+        for (let i = 0; i < rows.length; i++) {
+          const curr = rows[i];
+          const prev = rows[i - 1];
+          const next = rows[i + 1];
+
+          const distUp = prev ? Math.min((prev.y - curr.y) / 2, 12) : 12;
+          const distDown = next ? Math.min((curr.y - next.y) / 2, 12) : 12;
+
+          curr.bandTop = curr.y + distUp;
+          curr.bandBottom = curr.y - distDown;
+        }
+
+        return rows;
+      }
+
+      function cleanCellValues(list) {
+        const seen = new Set();
+        const out = [];
+        for (const raw of list) {
+          const cleaned = raw.replace(/\s+/g, ' ').trim();
+          if (!cleaned) continue;
+          const key = cleaned.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            out.push(cleaned);
+          }
+        }
+        return out.join(' / ');
+      }
+
+      function getMondayOfWeek(dateObj) {
+        const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+        const dow = d.getDay();
+        const diff = dow === 0 ? -6 : 1 - dow;
+        d.setDate(d.getDate() + diff);
+        return d;
+      }
+
+      function processCachedPages() {
+        if (!state.cachedPages || !state.cachedPages.length) return;
+
+        const baseYear = state.scheduleYear;
+        const fallbackMonthNum = state.fallbackMonth === 'auto' ? null : parseInt(state.fallbackMonth, 10);
+        const effectiveDominantMonth = fallbackMonthNum || state.dominantMonth;
+
+        const domMonthLabel = effectiveDominantMonth ? FULL_MONTH_NAMES[effectiveDominantMonth] : 'Auto';
+        els.detectedMetaPill.textContent = `Year: ${baseYear} · Month: ${domMonthLabel}`;
+        els.detectedMetaPill.classList.remove('hidden');
+
+        const adultsMatchers = parseMatchers(state.adultsMatcher);
+        const pedsMatchers = parseMatchers(state.pedsMatcher);
+
+        const dateEntries = new Map();
+        const diagnostics = [];
+
+        for (const page of state.cachedPages) {
+          const headerRows = detectDateHeaderRows(
+            page.mergedItems,
+            state.leftCutoff,
+            baseYear,
+            effectiveDominantMonth,
+            fallbackMonthNum
+          );
+
+          for (let bIdx = 0; bIdx < headerRows.length; bIdx++) {
+            const hr = headerRows[bIdx];
+            const nextHr = headerRows[bIdx + 1];
+
+            const blockTopY = hr.headerBottomY - 3;
+            const blockBottomY = nextHr ? nextHr.headerY + 10 : 0;
+
+            const { pitch, bounds: colBounds } = computeColumnBounds(hr.columns);
+            detectGrayHolidaysInBlock(page, colBounds, blockBottomY, blockTopY);
+
+            const blockItems = page.mergedItems.filter(
+              item => item.pdfY <= blockTopY && item.pdfY >= blockBottomY
+            );
+            const leftItems = blockItems.filter(item => item.pdfX < state.leftCutoff);
+            const gridItems = blockItems.filter(item => item.pdfX >= state.leftCutoff);
+
+            const resolvedAlignMode =
+              state.alignmentMode === 'auto'
+                ? pickAutoAlignmentMode(gridItems, colBounds, pitch)
+                : state.alignmentMode;
+
+            const leftRows = reconstructLeftRows(leftItems);
+
+            for (const col of colBounds) {
+              if (col.dow >= 1 && col.dow <= 5 && col.isGrayHoliday && state.autoDetectHolidays) {
+                const dateKey = `${col.year}-${col.month}-${col.day}`;
+                if (!dateEntries.has(dateKey)) {
+                  dateEntries.set(dateKey, {
+                    dateObj: new Date(col.year, col.month - 1, col.day),
+                    adults: [],
+                    peds: [],
+                    autoHoliday: true,
+                  });
+                } else {
+                  dateEntries.get(dateKey).autoHoliday = true;
+                }
+              }
+            }
+
+            const matchedRawLog = [];
+            const adultsRows = leftRows.filter(r => matchesAny(r.label, adultsMatchers));
+            const pedsRows = leftRows.filter(r => matchesAny(r.label, pedsMatchers));
+
+            for (const item of gridItems) {
+              const isAdultRow = adultsRows.find(r => item.pdfY <= r.bandTop && item.pdfY >= r.bandBottom);
+              const isPedRow = pedsRows.find(r => item.pdfY <= r.bandTop && item.pdfY >= r.bandBottom);
+              if (!isAdultRow && !isPedRow) continue;
+
+              const col = assignItemToColumn(item, colBounds, pitch, resolvedAlignMode, state.colOffset);
+              if (!col || col.dow === 0 || col.dow === 6) continue;
+
+              const dateKey = `${col.year}-${col.month}-${col.day}`;
+              if (!dateEntries.has(dateKey)) {
+                dateEntries.set(dateKey, {
+                  dateObj: new Date(col.year, col.month - 1, col.day),
+                  adults: [],
+                  peds: [],
+                  autoHoliday: false,
+                });
+              }
+              const entry = dateEntries.get(dateKey);
+
+              if (isAdultRow) {
+                entry.adults.push(item.str);
+                matchedRawLog.push({
+                  type: 'Adults',
+                  rowLabel: isAdultRow.label,
+                  date: `${col.month}/${col.day}`,
+                  text: item.str,
+                });
+              }
+              if (isPedRow) {
+                entry.peds.push(item.str);
+                matchedRawLog.push({
+                  type: 'Peds',
+                  rowLabel: isPedRow.label,
+                  date: `${col.month}/${col.day}`,
+                  text: item.str,
+                });
+              }
+            }
+
+            diagnostics.push({
+              pageNum: page.pageNum,
+              blockIndex: bIdx + 1,
+              headerY: hr.headerY,
+              blockTopY,
+              blockBottomY,
+              pitch,
+              resolvedAlignMode,
+              colBounds,
+              adultsRows: adultsRows.map(r => `${r.label} [y:${Math.round(r.bandBottom)}–${Math.round(r.bandTop)}]`),
+              pedsRows: pedsRows.map(r => `${r.label} [y:${Math.round(r.bandBottom)}–${Math.round(r.bandTop)}]`),
+              matchedRawLog,
+            });
+          }
+        }
+
+        const weekMap = new Map();
+        for (const entry of dateEntries.values()) {
+          const dow = entry.dateObj.getDay();
+          if (dow < 1 || dow > 5) continue;
+
+          const monday = getMondayOfWeek(entry.dateObj);
+          const mondayTime = monday.getTime();
+          const mondayLabel = `${monday.getMonth() + 1}/${monday.getDate()}`;
+
+          if (!weekMap.has(mondayTime)) {
+            weekMap.set(mondayTime, {
+              mondayTime,
+              mondayLabel,
+              adults: { mon: '', tues: '', wed: '', thurs: '', fri: '' },
+              peds: { mon: '', tues: '', wed: '', thurs: '', fri: '' },
+              autoHolidays: {},
+              manualEdited: false,
+              prevValues: {},
+              editOpen: false,
+            });
+          }
+
+          const week = weekMap.get(mondayTime);
+          const dayKey = DAY_KEYS[dow - 1];
+
+          if (entry.autoHoliday) {
+            week.adults[dayKey] = 'Holiday';
+            week.peds[dayKey] = 'Holiday';
+            week.autoHolidays[dayKey] = true;
+          } else {
+            const aVal = cleanCellValues(entry.adults);
+            const pVal = cleanCellValues(entry.peds);
+            if (aVal) week.adults[dayKey] = aVal;
+            if (pVal) week.peds[dayKey] = pVal;
+          }
+        }
+
+        state.weeks = Array.from(weekMap.values()).sort((a, b) => a.mondayTime - b.mondayTime);
+        state.hasManualEdits = false;
+        state.diagnostics = diagnostics;
+
+        renderWeeks();
+        renderDiagnostics();
+
+        const pCount = state.cachedPages.length;
+        const bCount = diagnostics.length;
+        const wCount = state.weeks.length;
+
+        if (wCount === 0) {
+          setStatus(
+            'warning',
+            `Parsed ${pCount} page${pCount === 1 ? '' : 's'}, ${bCount} block${bCount === 1 ? '' : 's'}, 0 weeks — check Left Label Cutoff, Shift Matchers, or inspect diagnostics below.`
+          );
+        } else {
+          setStatus(
+            'success',
+            `Parsed ${pCount} page${pCount === 1 ? '' : 's'}, ${bCount} block${bCount === 1 ? '' : 's'}, ${wCount} week${wCount === 1 ? '' : 's'} from ${state.loadedFileName}.`
+          );
+        }
+      }
+
+      // =========================================================================
+      // 6. Formatting & UI Rendering
+      // =========================================================================
+      function formatWeekBlock(week) {
+        const adultsLine = DAY_KEYS
+          .map(k => `${DAY_LABELS[k]}: ${week.adults[k] || ''}`)
+          .join(', ');
+        const pedsLine = DAY_KEYS
+          .map(k => `${DAY_LABELS[k]}: ${week.peds[k] || ''}`)
+          .join(', ');
+        return `Week of ${week.mondayLabel}:\nAdults: ${adultsLine}\nPeds: ${pedsLine}`;
+      }
+
+      function renderWeeks() {
+        els.resetEditsBtn.classList.toggle('hidden', !state.hasManualEdits);
+
+        if (!state.weeks.length) {
+          els.outputSection.classList.add('hidden');
+          els.weeksContainer.innerHTML = '';
+          return;
+        }
+
+        els.outputSection.classList.remove('hidden');
+        els.weeksSummaryText.textContent = `${state.weeks.length} week${state.weeks.length === 1 ? '' : 's'} ready to copy`;
+
+        els.weeksContainer.innerHTML = state.weeks.map((week, idx) => {
+          const blockText = formatWeekBlock(week);
+          const hasAutoHol = Object.values(week.autoHolidays).some(Boolean);
+          return `
+            <article class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden" data-week-card="${idx}">
+              <div class="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-sm sm:text-base font-bold text-slate-900">Week of ${escapeHtml(week.mondayLabel)}</h3>
+                  ${hasAutoHol ? '<span class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-medium">Auto Holiday</span>' : ''}
+                  ${week.manualEdited ? '<span class="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-medium">Edited</span>' : ''}
+                </div>
+                <div class="flex items-center gap-2">
+                  <button type="button" data-action="toggle-edit" data-idx="${idx}" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors">
+                    ${week.editOpen ? 'Hide Editor' : 'Edit Days'}
+                  </button>
+                  <button type="button" data-action="copy-week" data-idx="${idx}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition-colors">
+                    <span>Copy Week</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="p-4 sm:p-5">
+                <pre data-week-pre="${idx}" class="mono-block text-xs sm:text-sm leading-relaxed text-slate-800 bg-slate-50 border border-slate-200 rounded-xl p-3.5 overflow-x-auto whitespace-pre-wrap break-words">${escapeHtml(blockText)}</pre>
+              </div>
+
+              ${week.editOpen ? `
+                <div class="px-4 sm:px-5 pb-5 pt-1 border-t border-slate-100 bg-slate-50/50">
+                  <div class="overflow-x-auto pt-3">
+                    <table class="w-full text-xs border-collapse min-w-[560px]">
+                      <thead>
+                        <tr>
+                          <th class="text-left font-semibold text-slate-500 pb-2 pr-2 w-16">Line</th>
+                          ${DAY_KEYS.map(dayKey => {
+                            const isHol = week.adults[dayKey] === 'Holiday' && week.peds[dayKey] === 'Holiday';
+                            const isAuto = Boolean(week.autoHolidays[dayKey]);
+                            return `
+                              <th class="text-left pb-2 px-1.5">
+                                <div class="flex items-center justify-between gap-1">
+                                  <span class="font-semibold text-slate-700">${DAY_LABELS[dayKey]}</span>
+                                  <button type="button" data-action="toggle-holiday" data-idx="${idx}" data-day="${dayKey}" class="px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-colors ${
+                                    isHol
+                                      ? 'bg-amber-100 border-amber-300 text-amber-800'
+                                      : 'bg-white border-slate-200 text-slate-500 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200'
+                                  }">
+                                    ${isHol && isAuto ? 'Holiday (Gray)' : 'Holiday'}
+                                  </button>
+                                </div>
+                              </th>
+                            `;
+                          }).join('')}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td class="font-semibold text-slate-700 py-1.5 pr-2">Adults</td>
+                          ${DAY_KEYS.map(dayKey => `
+                            <td class="py-1.5 px-1.5">
+                              <input type="text" data-edit-input="adults" data-idx="${idx}" data-day="${dayKey}" value="${escapeAttr(week.adults[dayKey])}" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none" />
+                            </td>
+                          `).join('')}
+                        </tr>
+                        <tr>
+                          <td class="font-semibold text-slate-700 py-1.5 pr-2">Peds</td>
+                          ${DAY_KEYS.map(dayKey => `
+                            <td class="py-1.5 px-1.5">
+                              <input type="text" data-edit-input="peds" data-idx="${idx}" data-day="${dayKey}" value="${escapeAttr(week.peds[dayKey])}" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none" />
+                            </td>
+                          `).join('')}
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ` : ''}
+            </article>
+          `;
+        }).join('');
+      }
+
+      function renderDiagnostics() {
+        if (!state.diagnostics.length) {
+          els.diagnosticsSection.classList.add('hidden');
+          return;
+        }
+
+        els.diagnosticsSection.classList.remove('hidden');
+        const totalPages = state.cachedPages ? state.cachedPages.length : 0;
+        const domMonthLabel = state.dominantMonth ? FULL_MONTH_NAMES[state.dominantMonth] : 'Unknown';
+        els.diagSummaryBadge.textContent = `Year ${state.scheduleYear} · ${domMonthLabel} · ${totalPages}p · ${state.diagnostics.length} block${state.diagnostics.length === 1 ? '' : 's'}`;
+
+        els.diagContent.innerHTML = state.diagnostics.map(b => {
+          const colsHtml = b.colBounds.map(c => {
+            const grayPct = Math.round((c.grayRatio || 0) * 100);
+            const lum = Math.round(c.medianLum ?? 255);
+            const dayShort = SHORT_DOW_NAMES[c.dow] || '?';
+            const holBadge = c.isGrayHoliday
+              ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 font-semibold text-[10px]">Holiday</span>'
+              : '';
+            return `
+              <span class="inline-flex items-center px-2 py-1 rounded-lg border mono-block text-[11px] ${
+                c.isGrayHoliday
+                  ? 'bg-amber-50 border-amber-300 text-amber-900'
+                  : 'bg-slate-50 border-slate-200 text-slate-700'
+              }">
+                <strong>${escapeHtml(c.rawToken || `${c.month}/${c.day}`)}</strong>&nbsp;&rarr;&nbsp;${c.isoDate} (${dayShort})&nbsp;[x:${Math.round(c.pdfX)}/c:${Math.round(c.centerX)}/r:${Math.round(c.rightX)}, gray:${grayPct}%, lum:${lum}]${holBadge}
+              </span>
+            `;
+          }).join(' ');
+
+          const rowsSummary = `
+            <div class="text-[11px] text-slate-600 flex flex-wrap gap-3">
+              <span><strong>Adults rows:</strong> ${b.adultsRows.length ? escapeHtml(b.adultsRows.join(', ')) : '<em class="text-slate-400">none</em>'}</span>
+              <span><strong>Peds rows:</strong> ${b.pedsRows.length ? escapeHtml(b.pedsRows.join(', ')) : '<em class="text-slate-400">none</em>'}</span>
+            </div>
+          `;
+
+          const rawHtml = b.matchedRawLog.length
+            ? b.matchedRawLog.map(m => `
+                <span class="inline-block bg-indigo-50 border border-indigo-200 text-indigo-900 px-2 py-0.5 rounded-md mono-block text-[11px]">
+                  [${escapeHtml(m.type)} &middot; ${escapeHtml(m.date)}] ${escapeHtml(m.text)}
+                </span>
+              `).join(' ')
+            : '<span class="text-slate-400 italic">No PREP / PAC Peds items matched in this block</span>';
+
+          return `
+            <div class="rounded-xl border border-slate-200 p-3.5 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-slate-600">
+                <span class="font-semibold text-slate-800">Page ${b.pageNum} &middot; Block ${b.blockIndex}</span>
+                <span class="mono-block text-[11px]">headerY: ${Math.round(b.headerY)} &middot; band: [${Math.round(b.blockBottomY)}, ${Math.round(b.blockTopY)}] &middot; pitch: ${b.pitch.toFixed(1)}pt &middot; align: ${b.resolvedAlignMode}</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">${colsHtml}</div>
+              ${rowsSummary}
+              <div class="pt-1 flex flex-wrap gap-1.5">${rawHtml}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // =========================================================================
+      // 7. Bulletproof File Handling & Event Listeners
+      // =========================================================================
+      async function handleFile(file) {
+        if (!file) return;
+
+        const isPdf =
+          file.type === 'application/pdf' ||
+          /\.pdf$/i.test(file.name || '');
+
+        if (!isPdf) {
+          setStatus('error', `Unsupported file "${file.name}". Please select a valid .pdf schedule file.`);
+          return;
+        }
+
+        state.loadedFileName = file.name;
+        setStatus('info', `Reading ${file.name}...`);
+
+        try {
+          const buffer = await file.arrayBuffer();
+          const pages = await loadPdfFile(buffer);
+          state.cachedPages = pages;
+
+          const detected = detectYearAndMonthFromPages(pages);
+          state.scheduleYear = detected.year;
+          state.dominantMonth = detected.dominantMonth;
+          state.fallbackMonth = 'auto';
+          els.scheduleYearInput.value = state.scheduleYear;
+          els.fallbackMonthSelect.value = 'auto';
+
+          processCachedPages();
+        } catch (err) {
+          console.error('PDF parse error:', err);
+          setStatus('error', `Failed to parse "${file.name}": ${err && err.message ? err.message : String(err)}`);
+        }
+      }
+
+      function bindEvents() {
+        // Prevent browser from opening dropped files outside the dropzone
+        window.addEventListener('dragover', e => {
+          e.preventDefault();
+        });
+        window.addEventListener('drop', e => {
+          e.preventDefault();
+        });
+
+        // Dropzone click (ignore clicks on the native label or file input to avoid double-triggering)
+        els.dropZone.addEventListener('click', e => {
+          if (e.target === els.pdfFileInput || e.target.closest('label[for="pdfFileInput"]')) {
+            return;
+          }
+          els.pdfFileInput.click();
+        });
+
+        els.dropZone.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            els.pdfFileInput.click();
+          }
+        });
+
+        // Dropzone drag-and-drop handlers
+        els.dropZone.addEventListener('dragenter', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          els.dropZone.classList.add('dropzone-active');
+        });
+
+        els.dropZone.addEventListener('dragover', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.dataTransfer) {
+            e.dataTransfer.dropEffect = 'copy';
+          }
+          els.dropZone.classList.add('dropzone-active');
+        });
+
+        els.dropZone.addEventListener('dragleave', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!els.dropZone.contains(e.relatedTarget)) {
+            els.dropZone.classList.remove('dropzone-active');
+          }
+        });
+
+        els.dropZone.addEventListener('drop', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          els.dropZone.classList.remove('dropzone-active');
+          const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (file) {
+            handleFile(file);
+          }
+        });
+
+        // File input change handler
+        els.pdfFileInput.addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (file) {
+            handleFile(file);
+          }
+          // Reset value so the same file can be re-selected
+          e.target.value = '';
+        });
+
+        // Live re-parse controls
+        els.scheduleYearInput.addEventListener('input', () => {
+          const val = parseInt(els.scheduleYearInput.value, 10);
+          if (!isNaN(val) && val >= 2020 && val <= 2035) {
+            state.scheduleYear = val;
+            if (state.cachedPages) processCachedPages();
+          }
+        });
+
+        els.fallbackMonthSelect.addEventListener('change', () => {
+          state.fallbackMonth = els.fallbackMonthSelect.value;
+          if (state.cachedPages) processCachedPages();
+        });
+
+        els.alignmentSelect.addEventListener('change', () => {
+          state.alignmentMode = els.alignmentSelect.value;
+          saveSettings();
+          if (state.cachedPages) processCachedPages();
+        });
+
+        els.offsetBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.colOffset = parseInt(btn.dataset.offset, 10);
+            syncOffsetButtons();
+            saveSettings();
+            if (state.cachedPages) processCachedPages();
+          });
+        });
+
+        els.leftCutoffInput.addEventListener('change', () => {
+          const val = parseInt(els.leftCutoffInput.value, 10);
+          if (!isNaN(val) && val >= 20 && val <= 300) {
+            state.leftCutoff = val;
+            saveSettings();
+            if (state.cachedPages) processCachedPages();
+          }
+        });
+
+        els.adultsMatcher.addEventListener('input', () => {
+          state.adultsMatcher = els.adultsMatcher.value;
+          saveSettings();
+          if (state.cachedPages) processCachedPages();
+        });
+
+        els.pedsMatcher.addEventListener('input', () => {
+          state.pedsMatcher = els.pedsMatcher.value;
+          saveSettings();
+          if (state.cachedPages) processCachedPages();
+        });
+
+        els.autoHolidayCheckbox.addEventListener('change', () => {
+          state.autoDetectHolidays = els.autoHolidayCheckbox.checked;
+          saveSettings();
+          if (state.cachedPages) processCachedPages();
+        });
+
+        // Reset Manual Edits
+        els.resetEditsBtn.addEventListener('click', () => {
+          if (state.cachedPages) processCachedPages();
+        });
+
+        // Copy All Weeks
+        els.copyAllBtn.addEventListener('click', () => {
+          if (!state.weeks.length) return;
+          const allText = state.weeks.map(formatWeekBlock).join('\n\n');
+          const ok = copyTextToClipboard(allText);
+          if (ok) {
+            const span = els.copyAllBtn.querySelector('span');
+            span.textContent = 'Copied All!';
+            setTimeout(() => { span.textContent = 'Copy All Weeks'; }, 1600);
+          }
+        });
+
+        // Delegated events for week cards
+        els.weeksContainer.addEventListener('click', e => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const action = btn.dataset.action;
+          const idx = parseInt(btn.dataset.idx, 10);
+          const week = state.weeks[idx];
+          if (!week) return;
+
+          if (action === 'copy-week') {
+            const ok = copyTextToClipboard(formatWeekBlock(week));
+            if (ok) {
+              const span = btn.querySelector('span');
+              span.textContent = 'Copied!';
+              setTimeout(() => { span.textContent = 'Copy Week'; }, 1500);
+            }
+          } else if (action === 'toggle-edit') {
+            week.editOpen = !week.editOpen;
+            renderWeeks();
+          } else if (action === 'toggle-holiday') {
+            const dayKey = btn.dataset.day;
+            const isHol = week.adults[dayKey] === 'Holiday' && week.peds[dayKey] === 'Holiday';
+            if (isHol) {
+              const prev = week.prevValues[dayKey] || { adults: '', peds: '' };
+              week.adults[dayKey] = prev.adults;
+              week.peds[dayKey] = prev.peds;
+              week.autoHolidays[dayKey] = false;
+            } else {
+              week.prevValues[dayKey] = {
+                adults: week.adults[dayKey],
+                peds: week.peds[dayKey],
+              };
+              week.adults[dayKey] = 'Holiday';
+              week.peds[dayKey] = 'Holiday';
+            }
+            week.manualEdited = true;
+            state.hasManualEdits = true;
+            renderWeeks();
+          }
+        });
+
+        els.weeksContainer.addEventListener('input', e => {
+          const input = e.target.closest('input[data-edit-input]');
+          if (!input) return;
+          const line = input.dataset.editInput;
+          const idx = parseInt(input.dataset.idx, 10);
+          const dayKey = input.dataset.day;
+          const week = state.weeks[idx];
+          if (!week) return;
+
+          week[line][dayKey] = input.value;
+          week.autoHolidays[dayKey] = false;
+          week.manualEdited = true;
+          state.hasManualEdits = true;
+          els.resetEditsBtn.classList.remove('hidden');
+
+          const pre = els.weeksContainer.querySelector(`pre[data-week-pre="${idx}"]`);
+          if (pre) {
+            pre.textContent = formatWeekBlock(week);
+          }
+        });
+      }
+
+      // Initialize safely once DOM is ready
+      document.addEventListener('DOMContentLoaded', () => {
+        els = {
+          dropZone: document.getElementById('dropZone'),
+          pdfFileInput: document.getElementById('pdfFileInput'),
+          statusBanner: document.getElementById('statusBanner'),
+          statusDot: document.getElementById('statusDot'),
+          statusMessage: document.getElementById('statusMessage'),
+          detectedMetaPill: document.getElementById('detectedMetaPill'),
+          scheduleYearInput: document.getElementById('scheduleYearInput'),
+          fallbackMonthSelect: document.getElementById('fallbackMonthSelect'),
+          alignmentSelect: document.getElementById('alignmentSelect'),
+          offsetBtns: document.querySelectorAll('.offset-btn'),
+          leftCutoffInput: document.getElementById('leftCutoffInput'),
+          adultsMatcher: document.getElementById('adultsMatcher'),
+          pedsMatcher: document.getElementById('pedsMatcher'),
+          autoHolidayCheckbox: document.getElementById('autoHolidayCheckbox'),
+          outputSection: document.getElementById('outputSection'),
+          weeksSummaryText: document.getElementById('weeksSummaryText'),
+          resetEditsBtn: document.getElementById('resetEditsBtn'),
+          copyAllBtn: document.getElementById('copyAllBtn'),
+          weeksContainer: document.getElementById('weeksContainer'),
+          diagnosticsSection: document.getElementById('diagnosticsSection'),
+          diagSummaryBadge: document.getElementById('diagSummaryBadge'),
+          diagContent: document.getElementById('diagContent'),
+        };
+
+        loadSettings();
+        bindEvents();
+      });
+    })();
+  </script>
+</body>
+</html>
